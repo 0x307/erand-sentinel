@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out neighbouring crates
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIBLING_REPO_TOKEN || github.token }}
+        run: bash .github/scripts/siblings.sh
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-wasip2
+      # One end-to-end test loads the compiled erand-nats component.
+      - run: cargo build --manifest-path ../erand-nats/Cargo.toml -p erand-nats --target wasm32-wasip2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
+      # The live tunnel tests run real ML-DSA and SLH-DSA handshakes in a debug build. In
+      # parallel on a small runner they can miss the server's handshake window, which shows up as
+      # "EOF waiting for server INFO". One at a time they pass.
+      - run: cargo test -- --test-threads=1
+        if: ${{ !cancelled() }}
+      - run: cargo doc --no-deps
+        if: ${{ !cancelled() }}
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out neighbouring crates
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIBLING_REPO_TOKEN || github.token }}
+        run: bash .github/scripts/siblings.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: cargo deny --all-features check

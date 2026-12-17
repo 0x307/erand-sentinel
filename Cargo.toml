@@ -1,0 +1,41 @@
+[package]
+name = "erand-sentinel"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+authors = ["Kenneth Harper"]
+license = "Apache-2.0"
+description = "Pure post-quantum NATS edge tunnel terminator: FIPS 203 ML-KEM-768 + NIST SP 800-227 KMAC256 + ChaCha20-Poly1305 transport, dual ML-DSA-65 + SLH-DSA-SHAKE-192f signed VFS3 forward-secret offers, vsa2 source-IP assertions, and transcript-bound VAT3 dual edge authentication."
+homepage = "https://0x307.com/crates"
+repository = "https://github.com/0x307/erand-sentinel"
+documentation = "https://docs.rs/erand-sentinel"
+readme = "README.md"
+keywords = ["post-quantum", "nats", "ml-kem", "ml-dsa", "tunnel"]
+categories = ["cryptography", "network-programming", "authentication"]
+
+[features]
+default = ["pure-pqc", "hybrid", "upstream-tls"]
+pure-pqc = ["erand-nats/pure-pqc", "witan/pure-pqc"]
+hybrid = ["erand-nats/hybrid", "witan/hybrid"]
+upstream-tls = ["dep:pqc-tls"]
+
+[dependencies]
+pqc-tls = { version = "0.2.0", path = "../pqc-tls", optional = true }
+erand-nats = { version = "0.2.0", path = "../erand-nats/crates/erand-nats", default-features = false }
+witan = { version = "0.3.0", path = "../witan-gossip/witan", default-features = false, features = ["native-crypto"] }
+hex = "0.4"
+pqc-certs = { version = "0.3.0", path = "../pqc-certs", default-features = false, features = ["std", "ml-dsa", "slh-dsa", "ml-kem"] }
+pqc-kem = { version = "0.4.0", path = "../pqc-kem", default-features = false, features = ["std", "ml-kem"] }
+pqc-sig = { version = "0.6.0", path = "../pqc-sig", default-features = false, features = ["std", "ml-dsa", "slh-dsa"] }
+rand = { version = "0.8", default-features = false, features = ["getrandom", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha3 = { version = "0.10", default-features = false }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+zeroize = { version = "1.9", features = ["derive"] }
+
+[dev-dependencies]
+erand-nats-host = { path = "../erand-nats/crates/erand-nats-host", default-features = false, features = ["pure-pqc"] }
+erand-nats-testkit = { path = "../erand-nats/crates/erand-nats-testkit", default-features = false, features = ["pure-pqc"] }
+tempfile = "3"
